@@ -33,13 +33,13 @@ details{margin:8px 0;color:var(--mut)}
 <h1>CS135 Stepping Practice</h1>
 <p class="sub">Pick a lecture, then type each substitution step on its own line. A real stepper checks your work.</p>
 <details><summary>Instructions</summary>
-<p>Write one step per line (don’t repeat the original expression). Use <code>(</code> or <code>[</code>; a leading ⇒ is optional. Follow the course rules: leftmost-innermost step, user functions only when all arguments are values, constants replaced one at a time, <code>cond</code>/<code>and</code>/<code>or</code> short-circuit. Lists use the <code>(list …)</code> form, symbols appear as <code>'a</code>. Constants and functions already defined are not resubmitted. <em>Not covered yet:</em> <code>local</code> and <code>lambda</code>.</p></details>
+<p>Write one step per line (don’t repeat the original expression). Use <code>(</code> or <code>[</code>; a leading ⇒ is optional. Follow the course rules: leftmost-innermost step, user functions only when all arguments are values, constants replaced one at a time, <code>cond</code>/<code>and</code>/<code>or</code> short-circuit. Lists use the <code>(list …)</code> form, symbols appear as <code>'a</code>. Constants and functions already defined are not resubmitted. <code>local</code> steps show alpha-conversion (<code>x_0</code>, <code>x_1</code>, … counting up per conversion); lifted definitions appear once, in the step where they’re lifted, and are not resubmitted afterwards. Abstract list functions (<code>map</code>, <code>foldr</code>, …) are one step. From L17 on, a function name is first replaced by its lambda, then applied. L22 is covered by the Church-numeral problems; L21/L23 by the PRNG and tape problems.</p></details>
 <div class="grid">
 <div class="card"><select id="lec"></select><div class="list" id="list"></div></div>
 <div class="card" id="main"></div>
 </div></div>
 <script>
-// ---------- parser / printer ----------
+/* old engine disabled
 const tok=s=>s.replace(/[\[(]/g," ( ").replace(/[\])]/g," ) ").replace(/'/g," ' ").split(/\s+/).filter(Boolean);
 function parseAll(s){const t=tok(s);let i=0;
  function rd(){if(i>=t.length)throw Error("Unexpected end — check your parentheses.");const x=t[i++];
@@ -84,6 +84,68 @@ function solve(src,defs){const D={c:{},f:{}};
  let e=parseAll(src)[0];const out=[];
  for(let n=0;n<400;n++){if(isVal(e))break;e=step(e,D);out.push(show(e))}
  return out}
+*/
+let G;
+const qc=d=>Array.isArray(d)?(d.length?["list",...d.map(qc)]:"empty"):typeof d==="string"?["quote",d]:d;
+function parseAll(s){const t=(s.match(/"[^"]*"|#\\[^\s()\[\]]+|[()\[\]']|[^\s()\[\]'"]+/g)||[]).map(x=>x==="["?"(":x==="]"?")":x);let i=0;
+ function rd(){if(i>=t.length)throw Error("Unexpected end — check your parentheses.");const x=t[i++];
+  if(x==="("){const a=[];while(t[i]!==")"){if(i>=t.length)throw Error("Missing )");a.push(rd())}i++;return a}
+  if(x===")")throw Error("Unexpected )");
+  if(x==="'")return qc(rd());
+  if(x[0]==='"')return{str:x.slice(1,-1)};
+  if(x.startsWith("#\\"))return{ch:x.slice(2)==="space"?" ":x.slice(2)};
+  if(x==="true")return true;if(x==="false")return false;
+  if(/^-?\d+(\.\d+)?$/.test(x))return Number(x);return x}
+ const o=[];while(i<t.length)o.push(rd());return o}
+const show=e=>typeof e==="boolean"?String(e):Array.isArray(e)?(e[0]==="quote"&&typeof e[1]==="string"?"'"+e[1]:"("+e.map(show).join(" ")+")"):e&&typeof e==="object"?(e.str!==undefined?'"'+e.str+'"':"#\\"+(e.ch===" "?"space":e.ch)):String(e);
+const isVal=e=>typeof e==="number"||typeof e==="boolean"||e==="empty"||(typeof e==="string"&&!G.c.hasOwnProperty(e)&&!!(B[e]||G.f[e]))||(e&&typeof e==="object"&&!Array.isArray(e))||(Array.isArray(e)&&(e[0]==="quote"||e[0]==="lambda"||(e[0]==="list"&&e.length>1&&e.slice(1).every(isVal))));
+const L=l=>l==="empty"?[]:l.slice(1),mk=a=>a.length?["list",...a]:"empty";
+const call=(f,a)=>{let e=[f,...a];for(let n=0;n<5000&&!isVal(e);n++)e=step(e);return e};
+const B={"+":(...a)=>a.reduce((x,y)=>x+y,0),"*":(...a)=>a.reduce((x,y)=>x*y,1),"-":(...a)=>a.length==1?-a[0]:a.reduce((x,y)=>x-y),"/":(...a)=>a.reduce((x,y)=>x/y),
+"=":(a,b)=>a===b,"<":(a,b)=>a<b,">":(a,b)=>a>b,"<=":(a,b)=>a<=b,">=":(a,b)=>a>=b,sqr:a=>a*a,sqrt:Math.sqrt,add1:a=>a+1,sub1:a=>a-1,abs:Math.abs,
+"zero?":a=>a===0,"even?":a=>a%2===0,"odd?":a=>Math.abs(a)%2===1,remainder:(a,b)=>a%b,quotient:(a,b)=>Math.trunc(a/b),max:Math.max,min:Math.min,not:a=>!a,
+first:l=>l[1],rest:l=>mk(l.slice(2)),second:l=>l[2],third:l=>l[3],cons:(v,l)=>mk([v,...L(l)]),"empty?":l=>l==="empty","cons?":l=>Array.isArray(l)&&l[0]==="list",
+"list?":l=>l==="empty"||(Array.isArray(l)&&l[0]==="list"),"number?":x=>typeof x==="number","symbol?":x=>Array.isArray(x)&&x[0]==="quote",length:l=>L(l).length,
+"symbol=?":(a,b)=>a[1]===b[1],append:(a,b)=>mk([...L(a),...L(b)]),reverse:l=>mk(L(l).reverse()),
+"char=?":(a,b)=>a.ch===b.ch,"string=?":(a,b)=>a.str===b.str,"string<?":(a,b)=>a.str<b.str,"string-append":(...a)=>({str:a.map(x=>x.str).join("")}),
+"string->list":s=>mk([...s.str].map(c=>({ch:c}))),"list->string":l=>({str:L(l).map(c=>c.ch).join("")}),
+map:(f,...ls)=>mk(L(ls[0]).map((_,i)=>call(f,ls.map(l=>L(l)[i])))),filter:(f,l)=>mk(L(l).filter(x=>call(f,[x])===true)),
+"build-list":(n,f)=>mk(Array.from({length:n},(_,i)=>call(f,[i]))),foldr:(f,b,l)=>L(l).reduceRight((c,x)=>call(f,[x,c]),b),foldl:(f,b,l)=>L(l).reduce((c,x)=>call(f,[x,c]),b)};
+const rm=(m,ps)=>{const n={...m};ps.forEach(p=>delete n[p]);return n};
+function sub(e,m){if(typeof e==="string")return m.hasOwnProperty(e)?m[e]:e;
+ if(!Array.isArray(e)||e[0]==="quote")return e;
+ if(e[0]==="lambda")return["lambda",e[1],sub(e[2],rm(m,e[1]))];
+ if(e[0]==="local"){const ns=e[1].map(d=>Array.isArray(d[1])?d[1][0]:d[1]),m2=rm(m,ns);
+  return["local",e[1].map(d=>Array.isArray(d[1])?["define",d[1],sub(d[2],rm(m2,d[1].slice(1)))]:["define",d[1],sub(d[2],m2)]),sub(e[2],m2)]}
+ return e.map(x=>sub(x,m))}
+function step(e){
+ if(typeof e==="string"){if(G.c.hasOwnProperty(e))return G.c[e];throw Error("Unbound identifier "+e)}
+ if(!Array.isArray(e)||e[0]==="quote"||e[0]==="lambda")throw Error("Cannot step "+show(e));
+ const h=e[0],a=e.slice(1);
+ if(h==="local"){const n=G.n++,m={},ds=a[0];ds.forEach(d=>{const nm=Array.isArray(d[1])?d[1][0]:d[1];m[nm]=nm+"_"+n});
+  const add=ds.map(d=>Array.isArray(d[1])?{name:m[d[1][0]],func:true,ps:d[1].slice(1),body:sub(d[2],rm(m,d[1].slice(1)))}:{name:m[d[1]],expr:sub(d[2],m)});
+  G.defs.splice(G.at,0,...add);return sub(a[1],m)}
+ if(h==="cond"){const q=a[0][0];if(q==="else"||q===true)return a[0][1];
+  if(q===false){if(a.length<2)throw Error("cond: no clause matched");return["cond",...a.slice(1)]}
+  return["cond",[step(q),a[0][1]],...a.slice(1)]}
+ if(h==="and"||h==="or"){const stop=h==="or";
+  for(let i=0;i<a.length;i++){if(isVal(a[i])){if(a[i]===stop)return stop}else{const r=a.slice();r[i]=step(a[i]);return[h,...r]}}return!stop}
+ if(Array.isArray(h)&&h[0]!=="lambda"){const r=e.slice();r[0]=step(h);return r}
+ for(let i=0;i<a.length;i++)if(!isVal(a[i])){const r=e.slice();r[i+1]=step(a[i]);return r}
+ if(Array.isArray(h)){const m={};h[1].forEach((p,i)=>m[p]=a[i]);return sub(h[2],m)}
+ if(G.c.hasOwnProperty(h))return[G.c[h],...a];
+ if(B[h])return B[h](...a);
+ if(G.f[h]){const[ps,body]=G.f[h];if(G.lam)return[["lambda",ps,body],...a];const m={};ps.forEach((p,i)=>m[p]=a[i]);return sub(body,m)}
+ throw Error("Unknown function "+h)}
+function solve(src,defs){G={c:{},f:{},defs:[],n:0,at:0,lam:+P[cur][0].slice(1)>=17};
+ parseAll(defs).forEach(d=>{if(Array.isArray(d[1]))G.f[d[1][0]]=[d[1].slice(1),d[2]];else G.c[d[1]]=d[2]});
+ let e=parseAll(src)[0];const out=[];
+ for(let n=0;n<600;n++){const k=G.defs.findIndex(d=>!d.func&&!isVal(d.expr));
+  if(k<0&&isVal(e))break;
+  if(k>=0){G.at=k;G.defs[k].expr=step(G.defs[k].expr)}else{G.at=G.defs.length;e=step(e)}
+  const f=[];G.defs.forEach(d=>{if(d.func||isVal(d.expr)){if(!d.shown){d.shown=1;if(d.func)G.f[d.name]=[d.ps,d.body];else G.c[d.name]=d.expr;f.push(show(d.func?["define",[d.name,...d.ps],d.body]:["define",d.name,d.expr]))}}else f.push(show(["define",d.name,d.expr]))});
+  f.push(show(e));f.toString=function(){return this.join("\n  ")};out.push(f)}
+ return out}
 // ---------- problems ----------
 const F="(define (f x) (+ (* x x) (* 3 x) 4))";
 const T="(define (cold? t) (< t 8)) (define (cool? t) (and (< t 16) (not (cold? t)))) (define (hot? t) (> t 30)) (define (warm? t) (not (or (cold? t) (cool? t) (hot? t))))";
@@ -124,6 +186,32 @@ const P=[
 ["L14","fastfib","(define (fastfib a b n) (cond [(zero? n) a] [else (fastfib b (+ a b) (sub1 n))]))","(fastfib 0 1 5)"],
 ["L14","keep-next / skip-next","(define (keep-next lst) (cond [(empty? lst) empty] [else (cons (first lst) (skip-next (rest lst)))])) (define (skip-next lst) (cond [(empty? lst) empty] [else (keep-next (rest lst))]))","(keep-next (list 'a 'b 'c))"],
 ];
+const DT="(define (get-label bt) (first bt)) (define (get-left bt) (second bt)) (define (get-right bt) (third bt))";
+P.push(
+["L12","char-list=? on strings","(define (char-list=? a b) (cond [(empty? a) (empty? b)] [(empty? b) false] [else (and (char=? (first a) (first b)) (char-list=? (rest a) (rest b)))]))","(char-list=? (string->list \"ab\") (string->list \"ac\"))"],
+["L12","Association list lookup","(define (lookup key al) (cond [(empty? al) empty] [(string=? (first (first al)) key) (second (first al))] [else (lookup key (rest al))]))","(lookup \"b\" (list (list \"a\" 1) (list \"b\" 2)))"],
+["L15","NTree: nt-add","(define (nt-add nt) (cond [(number? nt) nt] [(empty? (rest nt)) (nt-add (first nt))] [else (+ (nt-add (first nt)) (nt-add (rest nt)))]))","(nt-add (list 1 (list 2 3)))"],
+["L15","flatten (quote notation)","(define (atom? x) (not (list? x))) (define (flatten lst) (cond [(empty? lst) lst] [(atom? (first lst)) (cons (first lst) (flatten (rest lst)))] [else (append (flatten (first lst)) (flatten (rest lst)))]))","(flatten '(1 (2) 3))"],
+["L16","Nested local (alpha-conversion)","(define x 1)","(local [(define x (+ 3 4))] (local [(define x (* 2 3)) (define y (+ x x))] (* x y)))"],
+["L16","Heron’s formula","(define (heron a b c) (local [(define s (/ (+ a b c) 2))] (sqrt (* s (- s a) (- s b) (- s c)))))","(heron 3 4 5)"],
+["L16","largest with local","(define (largest lst) (cond [(empty? (rest lst)) (first lst)] [else (local [(define lr (largest (rest lst)))] (cond [(> lr (first lst)) lr] [else (first lst)]))]))","(largest (list 1 3 2))"],
+["L17","Applying a lambda","","((lambda (x y) (+ (sqr x) (sqr y))) 3 (+ 1 3))"],
+["L17","Function defined with define","(define (g x y) (+ (sqr x) (sqr y)))","(g -3 4)"],
+["L17","make-adder (lambda)","(define (make-adder n) (lambda (m) (+ n m)))","((make-adder 10) 5)"],
+["L17","make-adder (local)","(define (make-adder n) (local [(define (f m) (+ n m))] f))","((make-adder 10) 5)"],
+["L17","keep (consumes a function)","(define (keep pred? lst) (cond [(empty? lst) empty] [(pred? (first lst)) (cons (first lst) (keep pred? (rest lst)))] [else (keep pred? (rest lst))]))","(keep odd? (list 1 2 3))"],
+["L18","Function from a list","","((first (list add1 sqr)) 4)"],
+["L18","compose","(define (compose f g) (lambda (x) (f (g x))))","((compose add1 sqr) 3)"],
+["L19","map + foldr","","(foldr + 0 (map sqr (list 1 2 3)))"],
+["L19","build-list with lambda","","(build-list 4 (lambda (x) (* 2 x)))"],
+["L19","foldr building a list","","(foldr (lambda (x y) (cons (* 2 x) y)) empty (list 0 1 2))"],
+["L19","filter + length","","(length (filter (lambda (x) (> x 2)) (list 1 3 4 5)))"],
+["L20","Graph: neighbours","(define g '((A (B C)) (B (D)) (C ()) (D ()))) (define (neighbours v g) (cond [(empty? g) empty] [(symbol=? v (first (first g))) (second (first g))] [else (neighbours v (rest g))]))","(neighbours 'B g)"],
+["L21","Middle-square PRNG","(define (middle-square-4 n) (quotient (remainder (sqr n) 1000000) 100))","(middle-square-4 (middle-square-4 519))"],
+["L22","Church numeral one","(define one (lambda (f) (lambda (x) (f x))))","((one add1) 5)"],
+["L22","Church numeral two","(define two (lambda (f) (lambda (x) (f (f x)))))","((two sqr) 3)"],
+["L23","Tape as a natural number","(define (push v t) (+ (* 2 t) v)) (define (pop t) (quotient t 2)) (define (front t) (remainder t 2))","(front (pop (push 1 (push 0 3))))"]
+);
 // ---------- UI ----------
 const $=id=>document.getElementById(id);let cur=0,lec="all",done=new Set();
 const lecs=["all",...[...new Set(P.map(p=>p[0]))]];
@@ -158,5 +246,19 @@ function hint(){const r=good();const k=r.n;
  if(k>=sol.length)return msg("You’re already done!","ok");
  const prev=k?sol[k-1]:P[cur][3];
  const nx=sol[k];msg(`Your next step rewrites the leftmost-innermost piece of:<pre>${esc(prev)}</pre>Next step starts with: <code>${esc(nx.slice(0,Math.min(nx.length,14)))}…</code>`,"")}
+function good(){const p=P[cur];let fs;
+ try{fs=parseAll($("ans").value.replace(/⇒|=>/g," ")).map(show)}catch(e){return{n:0,err:e.message}}
+ const o=show(parseAll(p[3])[0]);
+ if(fs[0]===o&&(!sol[0]||sol[0][sol[0].length-1]!==o))fs.shift();
+ let pos=0,n=0;
+ for(;n<sol.length;n++){const w=sol[n];if(pos>=fs.length)break;const got=fs.slice(pos,pos+w.length);
+  if(got.length<w.length&&got.every((g,j)=>g===w[j]))break;
+  if(got.join("\n")!==w.join("\n"))return{n,err:`Step ${n+1} isn’t right.`};pos+=w.length}
+ if(n>=sol.length&&pos<fs.length)return{n,err:"Extra lines after the final value."};
+ return{n}}
+function hint(){const r=good(),k=r.n;if(!sol.length)return msg("Stepper failed on this problem.","bad");
+ if(k>=sol.length)return msg("You’re already done!","ok");
+ const prev=k?sol[k-1][sol[k-1].length-1]:P[cur][3],nx=sol[k].join(" ");
+ msg(`Rewrite the leftmost-innermost piece of:<pre>${esc(prev)}</pre>Next step starts with: <code>${esc(nx.slice(0,14))}…</code>`,"")}
 renderList();renderMain();
 </script></body></html>
