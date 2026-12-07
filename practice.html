@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CS135 Stepping Practice</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#6b6b64;--card:#fff;--bd:#dcdcd2;--ac:#1f5fbf;--ok:#1a7f37;--bad:#c62828;--code:#f1f1ea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181a;--fg:#e8e8e3;--mut:#9a9a92;--card:#202225;--bd:#3a3c40;--ac:#7fb0ff;--ok:#5ac777;--bad:#ff7b72;--code:#2a2c30}}
+:root[data-theme="dark"]{--bg:#17181a;--fg:#e8e8e3;--mut:#9a9a92;--card:#202225;--bd:#3a3c40;--ac:#7fb0ff;--ok:#5ac777;--bad:#ff7b72;--code:#2a2c30}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.4rem;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:230px 1fr;gap:16px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px}
+select{width:100%;padding:8px;border-radius:6px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;margin-bottom:10px}
+.list{display:flex;flex-direction:column;gap:4px;max-height:420px;overflow-y:auto}
+.item{text-align:left;padding:7px 9px;border:1px solid transparent;border-radius:6px;background:none;color:var(--fg);font:inherit;cursor:pointer}
+.item:hover{background:var(--code)}.item.on{border-color:var(--ac);background:var(--code)}
+.item small{color:var(--mut);display:block}
+pre,textarea{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+pre{background:var(--code);padding:10px;border-radius:6px;margin:6px 0;overflow-x:auto;white-space:pre-wrap}
+textarea{width:100%;min-height:170px;padding:10px;border-radius:6px;border:1px solid var(--bd);background:var(--card);color:var(--fg);box-sizing:border-box}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button.b{padding:8px 14px;border-radius:6px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+@media(prefers-color-scheme:dark){button.p{color:#111}}
+.msg{margin-top:12px;padding:10px;border-radius:6px;border:1px solid var(--bd)}
+.ok{border-color:var(--ok);color:var(--ok)}.bad{border-color:var(--bad);color:var(--bad)}
+.lbl{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin-top:10px}
+details{margin:8px 0;color:var(--mut)}
+</style></head><body><div class="wrap">
+<h1>CS135 Stepping Practice</h1>
+<p class="sub">Pick a lecture, then type each substitution step on its own line. A real stepper checks your work.</p>
+<details><summary>Instructions</summary>
+<p>Write one step per line (don’t repeat the original expression). Use <code>(</code> or <code>[</code>; a leading ⇒ is optional. Follow the course rules: leftmost-innermost step, user functions only when all arguments are values, constants replaced one at a time, <code>cond</code>/<code>and</code>/<code>or</code> short-circuit. Lists use the <code>(list …)</code> form, symbols appear as <code>'a</code>. Constants and functions already defined are not resubmitted. <em>Not covered yet:</em> <code>local</code> and <code>lambda</code>.</p></details>
+<div class="grid">
+<div class="card"><select id="lec"></select><div class="list" id="list"></div></div>
+<div class="card" id="main"></div>
+</div></div>
+<script>
+// ---------- parser / printer ----------
+const tok=s=>s.replace(/[\[(]/g," ( ").replace(/[\])]/g," ) ").replace(/'/g," ' ").split(/\s+/).filter(Boolean);
+function parseAll(s){const t=tok(s);let i=0;
+ function rd(){if(i>=t.length)throw Error("Unexpected end — check your parentheses.");const x=t[i++];
+  if(x==="("){const a=[];while(t[i]!==")"){if(i>=t.length)throw Error("Missing )");a.push(rd());}i++;return a}
+  if(x===")")throw Error("Unexpected )");
+  if(x==="'")return["quote",rd()];
+  if(x==="true")return true;if(x==="false")return false;
+  if(/^-?\d+(\.\d+)?$/.test(x))return Number(x);return x}
+ const out=[];while(i<t.length)out.push(rd());return out}
+const show=e=>typeof e==="boolean"?String(e):Array.isArray(e)?(e[0]==="quote"?"'"+e[1]:"("+e.map(show).join(" ")+")"):String(e);
+// ---------- stepper ----------
+const isVal=e=>typeof e==="number"||typeof e==="boolean"||e==="empty"||(Array.isArray(e)&&(e[0]==="quote"||(e[0]==="list"&&e.length>1&&e.slice(1).every(isVal))));
+const L=l=>l==="empty"?[]:l.slice(1), mk=a=>a.length?["list",...a]:"empty";
+const B={"+":(...a)=>a.reduce((x,y)=>x+y,0),"*":(...a)=>a.reduce((x,y)=>x*y,1),
+"-":(...a)=>a.length==1?-a[0]:a.reduce((x,y)=>x-y),"/":(...a)=>a.reduce((x,y)=>x/y),
+"=":(a,b)=>a===b,"<":(a,b)=>a<b,">":(a,b)=>a>b,"<=":(a,b)=>a<=b,">=":(a,b)=>a>=b,
+sqr:a=>a*a,sqrt:Math.sqrt,add1:a=>a+1,sub1:a=>a-1,abs:Math.abs,"zero?":a=>a===0,"even?":a=>a%2===0,"odd?":a=>Math.abs(a)%2===1,
+remainder:(a,b)=>a%b,quotient:(a,b)=>Math.trunc(a/b),max:Math.max,min:Math.min,not:a=>!a,
+first:l=>l[1],rest:l=>mk(l.slice(2)),cons:(v,l)=>mk([v,...L(l)]),"empty?":l=>l==="empty","cons?":l=>Array.isArray(l)&&l[0]==="list",
+length:l=>L(l).length,"symbol=?":(a,b)=>a[1]===b[1],second:l=>l[2],third:l=>l[3],
+append:(a,b)=>mk([...L(a),...L(b)]),reverse:l=>mk(L(l).reverse())};
+function sub(e,m){if(typeof e==="string")return m.hasOwnProperty(e)?m[e]:e;
+ if(!Array.isArray(e)||e[0]==="quote")return e;return e.map(x=>sub(x,m))}
+function step(e,D){
+ if(typeof e==="string")return D.c.hasOwnProperty(e)?D.c[e]:null;
+ if(!Array.isArray(e)||e[0]==="quote")return null;
+ const h=e[0],a=e.slice(1);
+ if(h==="cond"){const q=a[0][0];
+  if(q==="else"||q===true)return a[0][1];
+  if(q===false){if(a.length<2)throw Error("cond: no clause matched");return["cond",...a.slice(1)]}
+  return["cond",[step(q,D),a[0][1]],...a.slice(1)]}
+ if(h==="and"||h==="or"){const stop=h==="or";
+  for(let i=0;i<a.length;i++){if(isVal(a[i])){if(a[i]===stop)return stop}else{const r=a.slice();r[i]=step(a[i],D);return[h,...r]}}
+  return!stop}
+ for(let i=0;i<a.length;i++)if(!isVal(a[i])){const r=a.slice();r[i]=step(a[i],D);return[h,...r]}
+ if(h==="list")return null;
+ if(B[h]){const v=B[h](...a);return v}
+ if(D.f[h]){const [ps,body]=D.f[h];const m={};ps.forEach((p,i)=>m[p]=a[i]);return sub(body,m)}
+ throw Error("Unknown function "+h)}
+function solve(src,defs){const D={c:{},f:{}};
+ parseAll(defs).forEach(d=>{if(Array.isArray(d[1]))D.f[d[1][0]]=[d[1].slice(1),d[2]];else D.c[d[1]]=d[2]});
+ let e=parseAll(src)[0];const out=[];
+ for(let n=0;n<400;n++){if(isVal(e))break;e=step(e,D);out.push(show(e))}
+ return out}
+// ---------- problems ----------
+const F="(define (f x) (+ (* x x) (* 3 x) 4))";
+const T="(define (cold? t) (< t 8)) (define (cool? t) (and (< t 16) (not (cold? t)))) (define (hot? t) (> t 30)) (define (warm? t) (not (or (cold? t) (cool? t) (hot? t))))";
+const P=[
+["L01","Nested arithmetic","","(- (+ 9 (* (/ 6 (+ 1 1)) 3)) 2)"],
+["L01","Constants","(define x 7) (define y 11)","(+ (sqr x) (* 2 x y) (quotient y 4))"],
+["L01","Boolean expression","","(and (or (< 2 3) (> 1 5)) (not (< 10 15)) (<= 5 5))"],
+["L01","De Morgan","(define n 12)","(not (or (< n 5) (> n 20) (= n 13)))"],
+["L02","Nested function application",F+" (define (g x y) (+ x y))","(g (g 1 (+ 1 2)) (f 2))"],
+["L02","Predicates","(define (cold? t) (< t 8)) (define (cool? t) (and (< t 16) (not (cold? t)))) (define (hot? t) (> t 30)) (define (warm? t) (not (or (cold? t) (cool? t) (hot? t))))","(warm? 32)"],
+["L02","Parameter order","(define (h x y) (+ x x y)) (define (k y x) (- x y))","(k (h 1 2) (+ 3 4))"],
+["L03","cond","(define (w x) (cond [(< x 0) 0] [(>= x 1) 1] [else (* x x 4)]))","(w (- 1 3))"],
+["L03","cond with symbols","(define (cold? t) (< t 8)) (define (cool? t) (and (< t 16) (not (cold? t)))) (define (what-to-wear t) (cond [(cold? t) 'jacket] [(cool? t) 'sweater] [else 'shirt]))","(what-to-wear 12)"],
+["L03","cond, falls to else","(define (grade m) (cond [(>= m 80) 'A] [(>= m 60) 'B] [else 'C]))","(grade (- 70 25))"],
+["L04","sum-to","(define (sum-to n) (cond [(zero? n) 0] [else (+ n (sum-to (sub1 n)))]))","(sum-to 3)"],
+["L04","factorial","(define (factorial n) (cond [(zero? n) 1] [else (* n (factorial (sub1 n)))]))","(factorial 4)"],
+["L05","first / rest / cons","","(first (rest (cons 1 (cons (+ 1 1) empty))))"],
+["L05","Points as lists","(define (get-x p) (first p)) (define (get-y p) (first (rest p))) (define (dist p) (sqrt (+ (sqr (get-x p)) (sqr (get-y p)))))","(dist (cons 3 (cons 4 empty)))"],
+["L06","count-apples","(define (count-apples lst) (cond [(empty? lst) 0] [(symbol=? 'apple (first lst)) (add1 (count-apples (rest lst)))] [else (count-apples (rest lst))]))","(count-apples (list 'apple 'milk 'apple))"],
+["L06","len","(define (len lst) (cond [(empty? lst) 0] [else (add1 (len (rest lst)))]))","(len (list 7 8 9))"],
+["L06","all-positive?","(define (all-positive? lon) (cond [(empty? lon) true] [(<= (first lon) 0) false] [else (all-positive? (rest lon))]))","(all-positive? (list 2 -1 3))"],
+["L07","eat-apples (filter)","(define (eat-apples lst) (cond [(empty? lst) empty] [(symbol=? 'apple (first lst)) (eat-apples (rest lst))] [else (cons (first lst) (eat-apples (rest lst)))]))","(eat-apples (list 'eggs 'apple 'milk))"],
+["L07","add1-list (map)","(define (add1-list lst) (cond [(empty? lst) empty] [else (cons (add1 (first lst)) (add1-list (rest lst)))]))","(add1-list (list 10 -6))"],
+["L07","insert","(define (insert n lst) (cond [(empty? lst) (cons n empty)] [(< n (first lst)) (cons n lst)] [else (cons (first lst) (insert n (rest lst)))]))","(insert 3 (list 1 2 5))"],
+["L07","ascending?","(define (ascending? lst) (cond [(or (empty? lst) (empty? (rest lst))) true] [(> (first lst) (second lst)) false] [else (ascending? (rest lst))]))","(ascending? (list 1 4 3))"],
+["L08","attach","(define (attach e lst) (cond [(empty? lst) (cons e empty)] [else (cons (first lst) (attach e (rest lst)))]))","(attach 0 (list 1 2))"],
+["L08","insertion sort","(define (insert n lst) (cond [(empty? lst) (cons n empty)] [(< n (first lst)) (cons n lst)] [else (cons (first lst) (insert n (rest lst)))])) (define (sort lst) (cond [(empty? lst) empty] [else (insert (first lst) (sort (rest lst)))]))","(sort (list 2 1))"],
+["L09","index (two arguments)","(define (index n lst) (cond [(empty? lst) empty] [(zero? n) (first lst)] [else (index (sub1 n) (rest lst))]))","(index 2 (list 'a 'b 'c 'd))"],
+["L09","appnd","(define (appnd a b) (cond [(empty? a) b] [else (cons (first a) (appnd (rest a) b))]))","(appnd (list 1 2) (list 3))"],
+["L09","dot-product","(define (dot l1 l2) (cond [(empty? l1) 0] [(empty? l2) 0] [else (+ (* (first l1) (first l2)) (dot (rest l1) (rest l2)))]))","(dot (list 1 2 3) (list 4 5 6))"],
+["L09","merge","(define (merge a b) (cond [(empty? a) b] [(empty? b) a] [(< (first a) (first b)) (cons (first a) (merge (rest a) b))] [else (cons (first b) (merge a (rest b)))]))","(merge (list 1 4) (list 2 3))"],
+["L10","Accumulator reverse","(define (rev/acc lst acc) (cond [(empty? lst) acc] [else (rev/acc (rest lst) (cons (first lst) acc))])) (define (rev lst) (rev/acc lst empty))","(rev (list 1 2 3))"],
+["L10","count-up-from","(define (count-up-from from n) (cond [(zero? n) empty] [else (cons from (count-up-from (add1 from) (sub1 n)))]))","(count-up-from 5 3)"],
+["L11","index-table","(define (index n lst) (cond [(empty? lst) empty] [(zero? n) (first lst)] [else (index (sub1 n) (rest lst))])) (define (index-table n m t) (index m (index n t)))","(index-table 1 0 (list (list 1 2) (list 3 4)))"],
+["L13","Trees: count-nodes","(define (get-left bt) (second bt)) (define (get-right bt) (third bt)) (define (count-nodes bt) (cond [(empty? bt) 0] [else (+ 1 (count-nodes (get-left bt)) (count-nodes (get-right bt)))]))","(count-nodes (list 5 (list 1 empty empty) empty))"],
+["L13","BST search","(define (get-label bt) (first bt)) (define (get-left bt) (second bt)) (define (get-right bt) (third bt)) (define (bst-contains? n bst) (cond [(empty? bst) false] [(= (get-label bst) n) true] [(> (get-label bst) n) (bst-contains? n (get-left bst))] [else (bst-contains? n (get-right bst))]))","(bst-contains? 6 (list 5 (list 1 empty empty) (list 6 empty empty)))"],
+["L14","Euclid’s algorithm","(define (euclid n m) (cond [(zero? m) n] [else (euclid m (remainder n m))]))","(euclid 100 85)"],
+["L14","fastfib","(define (fastfib a b n) (cond [(zero? n) a] [else (fastfib b (+ a b) (sub1 n))]))","(fastfib 0 1 5)"],
+["L14","keep-next / skip-next","(define (keep-next lst) (cond [(empty? lst) empty] [else (cons (first lst) (skip-next (rest lst)))])) (define (skip-next lst) (cond [(empty? lst) empty] [else (keep-next (rest lst))]))","(keep-next (list 'a 'b 'c))"],
+];
+// ---------- UI ----------
+const $=id=>document.getElementById(id);let cur=0,lec="all",done=new Set();
+const lecs=["all",...[...new Set(P.map(p=>p[0]))]];
+$("lec").innerHTML=lecs.map(l=>`<option value="${l}">${l==="all"?"All lectures":"Up to / only "+l}</option>`).join("");
+$("lec").onchange=e=>{lec=e.target.value;renderList()};
+function renderList(){const idx=P.map((p,i)=>i).filter(i=>lec==="all"||P[i][0]===lec);
+ $("list").innerHTML=idx.map(i=>`<button class="item ${i===cur?"on":""}" data-i="${i}">${done.has(i)?"✓ ":""}${P[i][0]} · ${P[i][1]}</button>`).join("");
+ $("list").querySelectorAll(".item").forEach(b=>b.onclick=()=>{cur=+b.dataset.i;renderList();renderMain()})}
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+let sol=[];
+function renderMain(){const p=P[cur];
+ try{sol=solve(p[3],p[2])}catch(e){sol=[]}
+ const defs=p[2]?parseAll(p[2]).map(show).join("\n"):"(none)";
+ $("main").innerHTML=`<div class="lbl">Assume these definitions</div><pre>${esc(defs)}</pre>
+ <div class="lbl">Step this expression (${sol.length} steps)</div><pre>${esc(p[3])}</pre>
+ <textarea id="ans" spellcheck="false" placeholder="One step per line, e.g.&#10;(+ 3 (* 2 2))&#10;(+ 3 4)&#10;7"></textarea>
+ <div class="row"><button class="b p" id="chk">Check</button><button class="b" id="hint">Hint</button><button class="b" id="shw">Show solution</button><button class="b" id="nxt">Next problem →</button></div><div id="out"></div>`;
+ $("chk").onclick=check;$("hint").onclick=hint;$("shw").onclick=()=>msg("Solution:<pre>"+esc(sol.map(s=>"⇒ "+s).join("\n"))+"</pre>","");
+ $("nxt").onclick=()=>{cur=(cur+1)%P.length;renderList();renderMain()}}
+const msg=(h,c)=>$("out").innerHTML=`<div class="msg ${c}">${h}</div>`;
+function lines(){return $("ans").value.split("\n").map(l=>l.replace(/^\s*(⇒|=>)\s*/,"").trim()).filter(Boolean)}
+function good(){const ls=lines(),p=P[cur];let n=0;
+ for(let i=0;i<ls.length;i++){let s;try{s=parseAll(ls[i]).map(show).join(" ")}catch(e){return{n,err:`Line ${i+1}: ${e.message}`}}
+  if(i===0&&s===show(parseAll(p[3])[0])&&sol[0]!==s){ls.shift();i--;continue}
+  if(s!==sol[n])return{n,err:`Line ${i+1} isn’t the expected next step (step ${n+1}).`,line:i+1};n++}
+ return{n}}
+function check(){const r=good();
+ if(r.err)return msg(r.err+(r.n?` Steps 1–${r.n} are correct.`:""),"bad");
+ if(r.n<sol.length)return msg(`Correct so far (${r.n} of ${sol.length} steps). Keep going.`,"");
+ done.add(cur);renderList();msg("✓ Correct — fully stepped to a value.","ok")}
+function hint(){const r=good();const k=r.n;
+ if(k>=sol.length)return msg("You’re already done!","ok");
+ const prev=k?sol[k-1]:P[cur][3];
+ const nx=sol[k];msg(`Your next step rewrites the leftmost-innermost piece of:<pre>${esc(prev)}</pre>Next step starts with: <code>${esc(nx.slice(0,Math.min(nx.length,14)))}…</code>`,"")}
+renderList();renderMain();
+</script></body></html>
