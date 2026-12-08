@@ -210,7 +210,57 @@ P.push(
 ["L21","Middle-square PRNG","(define (middle-square-4 n) (quotient (remainder (sqr n) 1000000) 100))","(middle-square-4 (middle-square-4 519))"],
 ["L22","Church numeral one","(define one (lambda (f) (lambda (x) (f x))))","((one add1) 5)"],
 ["L22","Church numeral two","(define two (lambda (f) (lambda (x) (f (f x)))))","((two sqr) 3)"],
-["L23","Tape as a natural number","(define (push v t) (+ (* 2 t) v)) (define (pop t) (quotient t 2)) (define (front t) (remainder t 2))","(front (pop (push 1 (push 0 3))))"]
+["L23","Tape as a natural number","(define (push v t) (+ (* 2 t) v)) (define (pop t) (quotient t 2)) (define (front t) (remainder t 2))","(front (pop (push 1 (push 0 3))))"],
+["L01","Mixed operators",``,`(* (+ 2 3) (- 10 (* 2 3)) (quotient 17 5))`],
+["L01","Pythagoras with constants",`(define a 3) (define b 4)`,`(sqrt (+ (sqr a) (sqr b)))`],
+["L01","Short-circuit or/and",``,`(or (> 1 2) (and (= 3 3) (not (< 4 3))))`],
+["L02","Nested user functions",`(define (f x) (* x x)) (define (g x y) (- (f x) y))`,`(g (f 2) (g 3 4))`],
+["L02","Predicate built from predicates",`(define (hot? t) (> t 30)) (define (cold? t) (< t 8)) (define (extreme? t) (or (hot? t) (cold? t)))`,`(extreme? 20)`],
+["L03","cond with three cases",`(define (sign x) (cond [(< x 0) 'neg] [(= x 0) 'zero] [else 'pos]))`,`(sign (- 2 2))`],
+["L03","clamp",`(define (clamp x lo hi) (cond [(< x lo) lo] [(> x hi) hi] [else x]))`,`(clamp (+ 5 6) 0 (* 2 4))`],
+["L04","power",`(define (power b n) (cond [(zero? n) 1] [else (* b (power b (sub1 n)))]))`,`(power 2 3)`],
+["L04","count-down",`(define (count-down n) (cond [(zero? n) (list 0)] [else (cons n (count-down (sub1 n)))]))`,`(count-down 2)`],
+["L05","cons and rest",``,`(cons 'a (cons (+ 1 2) (rest (cons 5 (cons 6 empty)))))`],
+["L05","Playing cards",`(define (mk-card s r) (cons s (cons r empty))) (define (get-rank c) (first (rest c))) (define (rank=? a b) (and (symbol? a) (symbol? b) (symbol=? a b)))`,`(rank=? (get-rank (mk-card 'club 'king)) 'king)`],
+["L06","sum of a list",`(define (sum lon) (cond [(empty? lon) 0] [else (+ (first lon) (sum (rest lon)))]))`,`(sum (list 4 5 6))`],
+["L06","count-symbol",`(define (count-symbol t lst) (cond [(empty? lst) 0] [(symbol=? t (first lst)) (add1 (count-symbol t (rest lst)))] [else (count-symbol t (rest lst))]))`,`(count-symbol 'a (list 'b 'a 'a))`],
+["L07","keep-even",`(define (keep-even lst) (cond [(empty? lst) empty] [(odd? (first lst)) (keep-even (rest lst))] [else (cons (first lst) (keep-even (rest lst)))]))`,`(keep-even (list 4 -3 -8 1))`],
+["L07","last",`(define (last lst) (cond [(empty? (rest lst)) (first lst)] [else (last (rest lst))]))`,`(last (list 1 2 3))`],
+["L08","countdown",`(define (countdown n) (cond [(zero? n) empty] [else (cons n (countdown (sub1 n)))]))`,`(countdown 3)`],
+["L08","Linear-time largest",`(define (larger a b) (cond [(> a b) a] [else b])) (define (largest lst) (cond [(empty? (rest lst)) (first lst)] [else (larger (first lst) (largest (rest lst)))]))`,`(largest (list 2 7 4))`],
+["L09","first-n",`(define (first-n n lst) (cond [(or (empty? lst) (zero? n)) empty] [else (cons (first lst) (first-n (sub1 n) (rest lst)))]))`,`(first-n 2 (list 1 2 3 4))`],
+["L09","rest-n",`(define (rest-n n lst) (cond [(or (empty? lst) (zero? n)) lst] [else (rest-n (sub1 n) (rest lst))]))`,`(rest-n 2 (list 1 2 3 4))`],
+["L10","Accumulator sum",`(define (sum/acc lst acc) (cond [(empty? lst) acc] [else (sum/acc (rest lst) (+ acc (first lst)))])) (define (sum lst) (sum/acc lst 0))`,`(sum (list 1 2 3))`],
+["L10","Accumulator factorial",`(define (fact/acc n acc) (cond [(zero? n) acc] [else (fact/acc (sub1 n) (* n acc))]))`,`(fact/acc 4 1)`],
+["L11","Polygon segments",`(define (d p q) (sqrt (+ (sqr (- (first q) (first p))) (sqr (- (second q) (second p)))))) (define (add-segments lop) (cond [(or (empty? lop) (empty? (rest lop))) 0] [else (+ (d (first lop) (second lop)) (add-segments (rest lop)))]))`,`(add-segments (list (list 0 0) (list 3 4) (list 3 10)))`],
+["L11","expand (subsets)",`(define (expand sym subsets) (cond [(empty? subsets) (cons (list sym) empty)] [else (cons (cons sym (first subsets)) (cons (first subsets) (expand sym (rest subsets))))]))`,`(expand 'i (list (list 'a)))`],
+["L12","string-append / list->string",``,`(string-append "ab" (list->string (list #\c #\d)))`],
+["L12","Association list delete",`(define (delete key al) (cond [(empty? al) empty] [(string=? (first (first al)) key) (rest al)] [else (cons (first al) (delete key (rest al)))]))`,`(delete "b" (list (list "a" 1) (list "b" 2) (list "c" 3)))`],
+["L13","Binary tree: increment",DT+` (define (mk-node l a b) (list l a b)) (define (increment bt) (cond [(empty? bt) empty] [else (mk-node (add1 (get-label bt)) (increment (get-left bt)) (increment (get-right bt)))]))`,`(increment (list 1 (list 2 empty empty) empty))`],
+["L13","Binary tree: bt-contains?",DT+` (define (bt-contains? n bt) (cond [(empty? bt) false] [(= (get-label bt) n) true] [else (or (bt-contains? n (get-left bt)) (bt-contains? n (get-right bt)))]))`,`(bt-contains? 2 (list 1 (list 2 empty empty) empty))`],
+["L13","BST: bst-add",DT+` (define (mk-node l a b) (list l a b)) (define (bst-add n bst) (cond [(empty? bst) (mk-node n empty empty)] [(= (get-label bst) n) bst] [(> (get-label bst) n) (mk-node (get-label bst) (bst-add n (get-left bst)) (get-right bst))] [else (mk-node (get-label bst) (get-left bst) (bst-add n (get-right bst)))]))`,`(bst-add 3 (list 5 empty empty))`],
+["L14","remove-multiples",`(define (remove-multiples n lst) (cond [(empty? lst) empty] [(zero? (remainder (first lst) n)) (remove-multiples n (rest lst))] [else (cons (first lst) (remove-multiples n (rest lst)))]))`,`(remove-multiples 3 (list 1 9 7 6))`],
+["L14","Count-up pattern",`(define (count-up low high) (cond [(> low high) empty] [else (cons low (count-up (add1 low) high))]))`,`(count-up 2 4)`],
+["L14","collatz-list",`(define (collatz-list n) (cons n (cond [(= n 1) empty] [(even? n) (collatz-list (/ n 2))] [else (collatz-list (+ 1 (* 3 n)))])))`,`(collatz-list 4)`],
+["L15","Expression tree eval",`(define (eval ex) (cond [(number? ex) ex] [else (apply-exp (first ex) (rest ex))])) (define (apply-exp op el) (cond [(empty? el) (cond [(symbol=? '+ op) 0] [else 1])] [(symbol=? '+ op) (+ (eval (first el)) (apply-exp op (rest el)))] [else (* (eval (first el)) (apply-exp op (rest el)))]))`,`(eval '(* 2 3))`],
+["L15","NTree: count leaves",`(define (nt-count nt) (cond [(number? nt) 1] [(empty? (rest nt)) (nt-count (first nt))] [else (+ (nt-count (first nt)) (nt-count (rest nt)))]))`,`(nt-count (list 1 (list 2 3)))`],
+["L16","local in a function",`(define (f x) (local [(define y (* x 2))] (+ y y)))`,`(f 5)`],
+["L16","local helper function",``,`(local [(define (twice n) (* 2 n)) (define k (twice 4))] (+ k 1))`],
+["L17","lambda as an argument",``,`((lambda (n) (* n n)) (+ 1 2))`],
+["L17","Constant bound to a lambda",`(define add10 (lambda (x) (+ 10 x)))`,`(add10 (add10 1))`],
+["L18","twice",`(define (twice f) (lambda (x) (f (f x)))) `,`((twice add1) 5)`],
+["L18","Applying functions in a list",``,`(map (lambda (f) (f 3)) (list add1 sqr))`],
+["L19","foldl cons (reverse)",``,`(foldl cons empty (list 1 2 3))`],
+["L19","map with two lists",``,`(map + (list 1 2) (list 10 20))`],
+["L19","map with a user function",`(define (sq-plus x) (+ (sqr x) 1))`,`(foldr + 0 (map sq-plus (list 1 2)))`],
+["L20","Graph: in?",`(define (in? x lst) (cond [(empty? lst) false] [(symbol=? x (first lst)) true] [else (in? x (rest lst))]))`,`(in? 'c (list 'a 'b 'c))`],
+["L20","Graph: count edges",`(define g '((A (B C)) (B (C)) (C ())))`,`(foldr + 0 (map (lambda (node) (length (second node))) g))`],
+["L21","Linear congruential generator",`(define (lcg x) (remainder (+ (* 75 x) 74) 65537))`,`(lcg (lcg 1))`],
+["L21","Coin flip from a PRNG value",`(define (lcg x) (remainder (+ (* 75 x) 74) 65537)) (define (coin r) (cond [(even? r) 'heads] [else 'tails]))`,`(coin (lcg 3))`],
+["L22","Church successor",`(define zero (lambda (f) (lambda (x) x))) (define successor (lambda (n) (lambda (f) (lambda (x) (f ((n f) x))))))`,`(((successor zero) add1) 0)`],
+["L22","A constant function",`(define (k x) (lambda (y) x))`,`((k 1) (+ 1 1))`],
+["L23","Reading the tape",`(define (push v t) (+ (* 2 t) v)) (define (pop t) (quotient t 2)) (define (front t) (remainder t 2))`,`(push 1 (push 1 (push 0 0)))`],
+["L23","Pop twice",`(define (pop t) (quotient t 2)) (define (front t) (remainder t 2))`,`(front (pop (pop 13)))`]
 );
 // ---------- UI ----------
 const $=id=>document.getElementById(id);let cur=0,lec="all",done=new Set();
@@ -260,5 +310,45 @@ function hint(){const r=good(),k=r.n;if(!sol.length)return msg("Stepper failed o
  if(k>=sol.length)return msg("You’re already done!","ok");
  const prev=k?sol[k-1][sol[k-1].length-1]:P[cur][3],nx=sol[k].join(" ");
  msg(`Rewrite the leftmost-innermost piece of:<pre>${esc(prev)}</pre>Next step starts with: <code>${esc(nx.slice(0,14))}…</code>`,"")}
+const LN={L01:"Values and expressions",L02:"Functions",L03:"Conditional expressions",L04:"Recursion",L05:"Lists",L06:"Recursion on a list",L07:"Producing a list",L08:"Efficiency",L09:"Recursion on multiple arguments",L10:"Accumulative recursion",L11:"Lists of lists",L12:"Strings",L13:"Binary trees",L14:"General recursion",L15:"General trees",L16:"Local definitions",L17:"λ (lambda)",L18:"First-class functions",L19:"Functional abstraction",L20:"Directed graphs",L21:"Random",L22:"History",L23:"Complete (Turing machines)"};
+let mode="step",mcOpts=null;
+const MODES=[["step","Step it"],["value","Final value"],["mc","Multiple choice"],["count","Count steps"]];
+const openL=new Set();
+const order=()=>P.map((p,i)=>i).sort((a,b)=>P[a][0].localeCompare(P[b][0])||a-b);
+function renderList(){const el=$("list");$("lec").style.display="none";el.style.maxHeight="640px";openL.add(P[cur][0]);
+ const codes=[...new Set(P.map(p=>p[0]))].sort();
+ el.innerHTML=codes.map(c=>{const idx=P.map((p,i)=>i).filter(i=>P[i][0]===c);
+  return `<details data-c="${c}" ${openL.has(c)?"open":""}><summary style="cursor:pointer;padding:4px 0"><b>${c}</b> ${LN[c]} <small style="color:var(--mut)">(${idx.filter(i=>done.has(i)).length}/${idx.length})</small></summary>${idx.map(i=>`<button class="item ${i===cur?"on":""}" data-i="${i}" style="width:100%">${done.has(i)?"✓ ":""}${P[i][1]}</button>`).join("")}</details>`}).join("");
+ el.querySelectorAll("details").forEach(d=>d.ontoggle=()=>{d.open?openL.add(d.dataset.c):openL.delete(d.dataset.c)});
+ el.querySelectorAll(".item").forEach(b=>b.onclick=()=>{cur=+b.dataset.i;renderList();renderMain()})}
+const finalOf=()=>sol.length?sol[sol.length-1][sol[sol.length-1].length-1]:show(parseAll(P[cur][3])[0]);
+function mkMc(){const f=finalOf();let v;try{v=parseAll(f)[0]}catch(e){v=f}let d=[];
+ if(typeof v==="number")d=[v+1,v-1,v*2,v+10,v*v,-v].map(String);
+ else if(typeof v==="boolean")d=[String(!v)];
+ else if(Array.isArray(v)&&v[0]==="list"){const a=v.slice(1);d=[mk(a.slice().reverse()),mk(a.slice(1)),mk([...a,a[0]]),mk(a.slice(0,-1))].map(show)}
+ d=[...new Set(d.concat(["error","empty","0","false","true"]))].filter(x=>x!==f);
+ const first=d.slice(0,Math.max(0,d.length-0)).sort(()=>Math.random()-.5).slice(0,3);
+ return[f,...first].sort(()=>Math.random()-.5)}
+function right(t){done.add(cur);renderList();msg(t,"ok")}
+function renderMain(){const p=P[cur];sol=[];let err="";mcOpts=null;
+ try{sol=solve(p[3],p[2])}catch(e){err=e.message}
+ const defs=p[2]?parseAll(p[2]).map(show).join("\n"):"(none)";
+ const nxt=()=>{const o=order();cur=o[(o.indexOf(cur)+1)%o.length];renderList();renderMain()};
+ let body="";
+ if(mode==="step")body=`<div class="lbl">Step this expression (${sol.length} steps)</div><pre>${esc(p[3])}</pre><textarea id="ans" spellcheck="false" placeholder="One step per line"></textarea><div class="row"><button class="b p" id="chk">Check</button><button class="b" id="hint">Hint</button><button class="b" id="shw">Show solution</button><button class="b" id="nxt">Next →</button></div>`;
+ else{const q={value:"What does this evaluate to?",mc:"Which is the value of this expression?",count:"How many substitution steps does it take (rules from class)?"}[mode];
+  body=`<div class="lbl">${q}</div><pre>${esc(p[3])}</pre>`;
+  if(mode==="mc"){mcOpts=mkMc();body+=`<div class="row">${mcOpts.map((o,i)=>`<button class="b" data-o="${i}">${esc(o)}</button>`).join("")}</div>`}
+  else body+=`<input id="v" class="b" style="width:60%;font:14px ui-monospace,monospace" placeholder="${mode==="count"?"number of steps":"your answer"}"> <div class="row"><button class="b p" id="cv">Check</button><button class="b" id="rv">Reveal</button></div>`;
+  body+=`<div class="row"><button class="b" id="nxt">Next →</button></div>`}
+ $("main").innerHTML=`<div class="row" style="margin:0 0 10px">${MODES.map(m=>`<button class="b ${m[0]===mode?"p":""}" data-m="${m[0]}">${m[1]}</button>`).join("")}</div><div class="lbl">${p[0]} · ${LN[p[0]]}</div><h3 style="margin:2px 0">${esc(p[1])}</h3><div class="lbl">Assume these definitions</div><pre>${esc(defs)}</pre>${body}<div id="out">${err?`<div class="msg bad">Stepper error: ${esc(err)}</div>`:""}</div>`;
+ $("main").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mode=b.dataset.m;renderMain()});
+ $("nxt").onclick=nxt;
+ if(mode==="step"){$("chk").onclick=check;$("hint").onclick=hint;$("shw").onclick=()=>msg("Solution:<pre>"+esc(sol.map(s=>"⇒ "+s).join("\n"))+"</pre>","")}
+ else if(mode==="mc")$("main").querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{mcOpts[+b.dataset.o]===finalOf()?right("✓ Correct: <code>"+esc(finalOf())+"</code>"):msg("Not that one — try another.","bad")});
+ else{const ans=mode==="count"?String(sol.length):finalOf();
+  $("rv").onclick=()=>msg("Answer: <code>"+esc(ans)+"</code>","");
+  $("cv").onclick=()=>{let g;try{g=mode==="count"?String(Number($("v").value)):parseAll($("v").value.replace(/⇒|=>/g," ")).map(show).join(" ")}catch(e){return msg(e.message,"bad")}
+   g===ans?right("✓ Correct: <code>"+esc(ans)+"</code>"):msg("Not quite — try again.","bad")}}}
 renderList();renderMain();
 </script></body></html>
